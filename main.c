@@ -73,8 +73,8 @@ void set_name(char name[], char c0, char c1, char c2) {
 
 void fill_sample_data(int index, char name[], float arr[], int n_arr[]) {
     float lat[4] = {53.8f, 55.2f, 53.2f, 51.2f};
-    float pwr[4] = {43.7f, 44.2f, 44.7f, 51.1f};
-    float qry[5] = {32.0f, 31.3f, 30.6f, 35.2f, 34.5f};
+    float pwr[5] = {43.7f, 44.2f, 44.7f, 51.1f};
+    float qry[6] = {32.0f, 31.3f, 30.6f, 35.2f, 34.5f};
     int i;
 
     if (index == 0) {
@@ -85,13 +85,13 @@ void fill_sample_data(int index, char name[], float arr[], int n_arr[]) {
         }
     } else if (index == 1) {
         set_name(name, 'P', 'W', 'R');
-        n_arr[0] = 4;
+        n_arr[0] = 5;
         for (i = 0; i < n_arr[0]; ++i) {
             arr[i] = pwr[i];
         }
     } else {
         set_name(name, 'Q', 'R', 'Y');
-        n_arr[0] = 5;
+        n_arr[0] = 6;
         for (i = 0; i < n_arr[0]; ++i) {
             arr[i] = qry[i];
         }
