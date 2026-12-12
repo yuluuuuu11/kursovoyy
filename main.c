@@ -1,22 +1,23 @@
+#define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <locale.h>
 
-#define _CRT_SECURE_NO_WARNINGS
 #define K 2
 #define MAX_LEN 32
 #define COMPONENT_COUNT 3
+#define INCIDENT_THRESHOLD 0.95f
 
-int read_series(float arr[], int* n);
+int read_series(FILE *file, char name[], float arr[], int *n);
 int validate_series(const float arr[], int n);
 float compute_q(float x_curr, float x_prev);
 int check_state(float q_previous, float q_last);
 int evaluate_component(const float arr[], int n,
-    float* q_prev, float* q_last);
-void fill_sample_data(int index, char name[], float arr[], int* n);
-void print_component_report(const char name[],
-    float q_prev, float q_last, int q_count);
+                       float *q_prev, float *q_last);
+void print_component_report(const char name[], float q_prev, float q_last,
+                            int q_count, int state);
 
 int main(void) {
+    FILE *file;
     char comp_name[16];
     float data[MAX_LEN];
     int n;
@@ -29,41 +30,45 @@ int main(void) {
     setlocale(LC_ALL, "rus");
 
     printf("Программа контроля облачной инфраструктуры (вариант 5)\n");
-    printf("Назначение: расчёт показателей Q и оценка состояния компонентов\n");
+    printf("Назначение: чтение телеметрии из файла, расчёт Q и выявление инцидентов\n\n");
+
+    file = fopen("telemetry.txt", "r");
+    if (file == NULL) {
+        printf("Ошибка: не удалось открыть файл telemetry.txt\n");
+        return 1;
+    }
 
     for (idx = 0; idx < COMPONENT_COUNT; ++idx) {
         n = 0;
+        comp_name[0] = '\0';
 
-        fill_sample_data(idx, comp_name, data, &n);
-
-        if (!validate_series(data, n)) {
-            printf("Компонент %s: ошибка входных данных или длины ряда.\n\n",
-                comp_name);
+        if (!read_series(file, comp_name, data, &n)) {
+            printf("Компонент %s: ошибка чтения или некорректные входные данные.\n\n",
+                   (comp_name[0] != '\0') ? comp_name : "UNKNOWN");
             continue;
         }
 
         q_prev = 0.0f;
         q_last = 0.0f;
-
         q_count = evaluate_component(data, n, &q_prev, &q_last);
 
         if (q_count >= 2) {
             state = check_state(q_prev, q_last);
-        }
-        else {
+        } else {
             state = -1;
         }
 
-        print_component_report(comp_name, q_prev, q_last, q_count);
+        print_component_report(comp_name, q_prev, q_last, q_count, state);
     }
 
+    fclose(file);
     return 0;
 }
 
-int read_series(float arr[], int* n) {
+int read_series(FILE *file, char name[], float arr[], int *n) {
     int i;
 
-    if (scanf("%d", n) != 1) {
+    if (fscanf(file, "%15s %d", name, n) != 2) {
         return 0;
     }
 
@@ -72,7 +77,7 @@ int read_series(float arr[], int* n) {
     }
 
     for (i = 0; i < *n; ++i) {
-        if (scanf("%f", &arr[i]) != 1) {
+        if (fscanf(file, "%f", &arr[i]) != 1) {
             return 0;
         }
     }
@@ -105,11 +110,15 @@ float compute_q(float x_curr, float x_prev) {
 }
 
 int check_state(float q_previous, float q_last) {
-    return (q_last > q_previous) ? 1 : 0;
+    if (q_last < q_previous || q_last < INCIDENT_THRESHOLD) {
+        return 1;
+    }
+
+    return 0;
 }
 
 int evaluate_component(const float arr[], int n,
-    float* q_prev, float* q_last) {
+                       float *q_prev, float *q_last) {
     int i;
     int q_count;
     float q_curr;
@@ -132,47 +141,15 @@ int evaluate_component(const float arr[], int n,
     return q_count;
 }
 
-void fill_sample_data(int index, char name[], float arr[], int* n) {
-    float lat[4] = { 53.8f, 55.2f, 53.2f, 51.2f };
-    float pwr[4] = { 43.7f, 44.2f, 44.7f, 51.1f };
-    float qry[5] = { 32.0f, 31.3f, 30.6f, 35.2f, 34.5f };
-    int i;
-
-    if (index == 0) {
-        snprintf(name, 16, "%s", "LAT");
-        *n = 4;
-        for (i = 0; i < *n; ++i) {
-            arr[i] = lat[i];
-        }
-    }
-    else if (index == 1) {
-        snprintf(name, 16, "%s", "PWR");
-        *n = 4;
-        for (i = 0; i < *n; ++i) {
-            arr[i] = pwr[i];
-        }
-    }
-    else {
-        snprintf(name, 16, "%s", "QRY");
-        *n = 5;
-        for (i = 0; i < *n; ++i) {
-            arr[i] = qry[i];
-        }
-    }
-}
-
-void print_component_report(const char name[],
-    float q_prev, float q_last, int q_count) {
+void print_component_report(const char name[], float q_prev, float q_last,
+                            int q_count, int state) {
     printf("Компонент: %s\n", name);
 
-    if (q_count >= 2) {
+    if (q_count >= 2 && state != -1) {
         printf("Предпоследнее значение Q = %.5f\n", q_prev);
         printf("Последнее значение Q = %.5f\n", q_last);
-        printf("Состояние: %s\n\n",
-            (check_state(q_prev, q_last) == 1)
-            ? "УСТОЙЧИВЫЙ РОСТ" : "НОРМА");
-    }
-    else {
+        printf("Состояние: %s\n\n", (state == 1) ? "ИНЦИДЕНТ" : "НОРМА");
+    } else {
         printf("Недостаточно значений Q для контроля.\n\n");
     }
 }
