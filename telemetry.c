@@ -1,0 +1,158 @@
+#define _CRT_SECURE_NO_WARNINGS
+#include <stdio.h>
+#include <string.h>
+#include "telemetry.h"
+
+void init_series(struct Series series[], int comp_count) {
+    const char *names[COMPONENT_COUNT] = {"LAT", "PWR", "QRY"};
+    int i;
+
+    for (i = 0; i < comp_count; ++i) {
+        if (i < COMPONENT_COUNT) {
+            strcpy(series[i].code, names[i]);
+        } else {
+            series[i].code[0] = '\0';
+        }
+        series[i].count = 0;
+    }
+}
+
+int find_component(const struct Series series[], int comp_count, const char code[]) {
+    int i;
+
+    for (i = 0; i < comp_count; ++i) {
+        if (strcmp(series[i].code, code) == 0) {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+int read_telemetry(const char filename[], struct Series series[], int comp_count) {
+    FILE *file;
+    char line[LINE_LEN];
+    char code[CODE_LEN];
+    char extra;
+    float t_val;
+    float x_val;
+    int line_no = 0;
+    int total_ok = 0;
+    int idx;
+    int parsed;
+
+    file = fopen(filename, "r");
+    if (file == NULL) {
+        printf("Ошибка: не удалось открыть файл %s\n", filename);
+        return -1;
+    }
+
+    while (fgets(line, sizeof(line), file) != NULL) {
+        ++line_no;
+
+        parsed = sscanf(line, " %7s %f %f %c", code, &t_val, &x_val, &extra);
+        if (parsed == EOF) {
+            continue;
+        }
+        if (parsed != 3) {
+            printf("Строка %d: некорректная запись, пропущена.\n", line_no);
+            continue;
+        }
+
+        idx = find_component(series, comp_count, code);
+        if (idx == -1) {
+            printf("Строка %d: неизвестный код компонента '%s', запись пропущена.\n",
+                   line_no, code);
+            continue;
+        }
+
+        if (series[idx].count >= MAX_LEN) {
+            printf("Строка %d: переполнение массива для компонента '%s' (макс. %d), запись пропущена.\n",
+                   line_no, series[idx].code, MAX_LEN);
+            continue;
+        }
+
+        series[idx].t[series[idx].count] = t_val;
+        series[idx].x[series[idx].count] = x_val;
+        series[idx].count++;
+        total_ok++;
+    }
+
+    fclose(file);
+
+    if (total_ok == 0) {
+        printf("Файл %s пуст или не содержит корректных записей.\n", filename);
+        return 0;
+    }
+
+    return 1;
+}
+
+int validate_series(const float arr[], int n) {
+    int i;
+
+    if (n < K + 2 || n > MAX_LEN) {
+        return 0;
+    }
+
+    for (i = K; i < n; ++i) {
+        if (arr[i - K] == 0.0f) {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+float compute_q(float x_curr, float x_prev) {
+    if (x_prev == 0.0f) {
+        return 0.0f;
+    }
+
+    return x_curr / x_prev;
+}
+
+int check_state(float q_previous, float q_last) {
+    if (q_last < q_previous || q_last < INCIDENT_THRESHOLD) {
+        return 1;
+    }
+
+    return 0;
+}
+
+int evaluate_component(const float arr[], int n,
+                       float *q_prev, float *q_last) {
+    int i;
+    int q_count;
+    float q_curr;
+
+    q_count = 0;
+    *q_prev = 0.0f;
+    *q_last = 0.0f;
+
+    for (i = K; i < n; ++i) {
+        q_curr = compute_q(arr[i], arr[i - K]);
+
+        if (q_count >= 1) {
+            *q_prev = *q_last;
+        }
+
+        *q_last = q_curr;
+        ++q_count;
+    }
+
+    return q_count;
+}
+
+void print_component_report(const char name[], float q_prev, float q_last,
+                            int q_count, int state) {
+    printf("Компонент: %s\n", name);
+
+    if (q_count >= 2 && state != -1) {
+        printf("Предпоследнее значение Q = %.5f\n", q_prev);
+        printf("Последнее значение Q = %.5f\n", q_last);
+        printf("Состояние: %s\n\n", (state == 1) ? "ИНЦИДЕНТ" : "НОРМА");
+    } else {
+        printf("Недостаточно значений Q для контроля.\n\n");
+    }
+}
