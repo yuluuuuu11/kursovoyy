@@ -1,7 +1,8 @@
-#define _CRT_SECURE_NO_WARNINGS
+﻿#define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <string.h>
 #include "telemetry.h"
+#include <locale.h>
 
 void init_series(struct Series series[], int comp_count) {
     const char *names[COMPONENT_COUNT] = {"LAT", "PWR", "QRY"};
@@ -40,7 +41,7 @@ int read_telemetry(const char filename[], struct Series series[], int comp_count
     int total_ok = 0;
     int idx;
     int parsed;
-
+    
     file = fopen(filename, "r");
     if (file == NULL) {
         printf("Ошибка: не удалось открыть файл %s\n", filename);
