@@ -5,7 +5,6 @@
 #define MAX_LEN 32
 #define COMPONENT_COUNT 3
 #define CODE_LEN 8
-#define LINE_LEN 256
 #define INCIDENT_THRESHOLD 0.95f
 
 struct Series {
@@ -22,8 +21,6 @@ int validate_series(const float arr[], int n);
 float compute_q(float x_curr, float x_prev);
 int check_state(float q_previous, float q_last);
 int evaluate_component(const float arr[], int n,
-                       float *q_prev, float *q_last);
-void print_component_report(const char name[], float q_prev, float q_last,
-                            int q_count, int state);
+    float* q_prev, float* q_last);
 
 #endif
