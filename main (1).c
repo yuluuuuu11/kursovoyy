@@ -1,15 +1,10 @@
-﻿#define _CRT_SECURE_NO_WARNINGS
+#define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <stdlib.h>
-#include <locale.h>
 #include <math.h>
 #include "telemetry.h"
 
 #define FILENAME_LEN 128
-
-#ifndef MAX_POINTS
-#define MAX_POINTS 32
-#endif
 
 #define MENU_LOAD_FILE  1
 #define MENU_MANUAL     2
@@ -25,7 +20,7 @@ int main(void) {
     struct Series series[COMPONENT_COUNT];
     char filename[FILENAME_LEN];
     int choice, i, n, status;
-    int has_data = 0, is_calculated = 0;
+    int has_data = 0;
     float value;
 
     system("chcp 1251 > nul");
@@ -67,13 +62,11 @@ int main(void) {
             status = read_telemetry(filename, series, COMPONENT_COUNT);
             if (status <= 0) {
                 has_data = 0;
-                is_calculated = 0;
                 printf("Ошибка: файл \"%s\" не найден или не читается.\n", filename);
                 printf("Он должен лежать в папке проекта (рядом с .vcxproj).\n\n");
             }
             else {
                 has_data = 1;
-                is_calculated = 0;
                 printf("\nЗагружено из файла \"%s\": записей %d.\n\n", filename, status);
                 show_data(series);
             }
@@ -83,10 +76,10 @@ int main(void) {
             i = 0;
             while (i < COMPONENT_COUNT) {
                 printf("\nКомпонент %s. Введите количество значений X (от 1 до %d): ",
-                    series[i].code, MAX_POINTS);
-                if (scanf("%d", &n) != 1 || n < 1 || n > MAX_POINTS) {
+                    series[i].code, MAX_LEN);
+                if (scanf("%d", &n) != 1 || n < 1 || n > MAX_LEN) {
                     clear_input();
-                    printf("Ошибка: количество значений должно быть от 1 до %d.\n", MAX_POINTS);
+                    printf("Ошибка: количество значений должно быть от 1 до %d.\n", MAX_LEN);
                     continue;
                 }
                 series[i].count = 0;
@@ -104,7 +97,6 @@ int main(void) {
             }
             clear_input();
             has_data = 1;
-            is_calculated = 0;
             printf("\nВведено вручную %d компонентов.\n\n", COMPONENT_COUNT);
             show_data(series);
             break;
@@ -125,7 +117,6 @@ int main(void) {
             }
             printf("\n");
             analyze(series);
-            is_calculated = 1;
             printf("\n");
             break;
 
